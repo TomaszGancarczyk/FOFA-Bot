@@ -14,9 +14,7 @@ namespace FOFA_Bot.Attendance
             };
             attendanceMessage.EmbedMessage = GenerateMessageFromData(attendanceMessage);
             if (attendanceMessage.EmbedMessage == null)
-            {
                 return null;
-            }
             attendanceMessage = AddMessageButtons(attendanceMessage, clan);
             return attendanceMessage;
         }
@@ -60,11 +58,11 @@ namespace FOFA_Bot.Attendance
             if (attendanceMessage.Clan == "ROFA") lineup = Format.Bold($"- Lineup: https://discord.com/channels/710884253457711134/1279534231256694845\n");
             else if (attendanceMessage.Clan == "BOFA") lineup = Format.Bold($"- Lineup: https://discord.com/channels/710884253457711134/1519798128138780722\n");
             EmbedBuilder embedMessage = new()
-                {
-                    Color = Color.DarkGreen,
-                    Title = $"{nextThursday:dd.MM} - {nextThursday.AddDays(3):dd.MM} Clan Wars",
-                    Description = descriptionString + lineup
-                };
+            {
+                Color = Color.DarkGreen,
+                Title = $"{nextThursday:dd.MM} - {nextThursday.AddDays(3):dd.MM} Clan Wars",
+                Description = descriptionString + lineup
+            };
             return embedMessage;
         }
         internal static EmbedBuilder AddMessageFields(EmbedBuilder embedMessage, string clan)

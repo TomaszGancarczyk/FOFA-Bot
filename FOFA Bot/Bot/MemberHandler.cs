@@ -134,7 +134,7 @@ namespace FOFA_Bot.Bot
         {
             if (clan == "ROFA")
             {
-                for (int i = 1; i <= 6; i++)
+                for (int i = 1; i <= 5; i++)
                 {
                     if (user.Roles.Any(id => id.Id == GetRoleByName($"Rofa-Sq{i}").Id))
                         return i;
@@ -146,7 +146,7 @@ namespace FOFA_Bot.Bot
             }
             else if (clan == "BOFA")
             {
-                for (int i = 1; i <= 6; i++)
+                for (int i = 1; i <= 5; i++)
                 {
                     if (user.Roles.Any(id => id.Id == GetRoleByName($"BOFA Squad {i}").Id))
                         return i;
