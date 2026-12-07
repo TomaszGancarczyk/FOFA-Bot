@@ -9,7 +9,7 @@ namespace FOFA_Bot.Attendance
     {
         private static List<Message?> CurrentMessages = [];
         private static readonly int EventReminderMinutes = 150;
-        internal static void CreateAttendanceEvent(string clan)
+        internal static async Task CreateAttendanceEvent(string clan)
         {
             Logger.LogInformation($"    Creating attendance event");
             BotHandler.ChangeSignupMessageRunning(1, clan);

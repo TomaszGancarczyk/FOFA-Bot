@@ -26,17 +26,22 @@ namespace FOFA_Bot.Bot
         private static void CheckSignupMessage()
         {
             if (RofaSignupMessageRunningCount == 0 && DateTime.Now.Hour == SignupHour && DateTime.Now.DayOfWeek == DayOfWeek.Monday && SettingsHandler.GetAutomnaticSignupMessage("ROFA"))
-                AttendanceHandler.CreateAttendanceEvent("ROFA");
+                _ = AttendanceHandler.CreateAttendanceEvent("ROFA");
             if (RofaSignupMessageRunningCount == 0 && DateTime.Now.Hour == SignupHour && DateTime.Now.DayOfWeek == DayOfWeek.Monday && SettingsHandler.GetAutomnaticSignupMessage("BOFA"))
-                AttendanceHandler.CreateAttendanceEvent("BOFA");
+                _ = AttendanceHandler.CreateAttendanceEvent("BOFA");
         }
         internal static void ChangeSignupMessageRunning(int changeCount, string clan)
         {
             if (clan == "ROFA")
+            {
                 RofaSignupMessageRunningCount += changeCount;
+                Logger.LogInformation($"Changed Signup Message count with count {changeCount}, current count: {RofaSignupMessageRunningCount}");
+            }
             else if (clan == "BOFA")
+            {
                 BofaSignupMessageRunningCount += changeCount;
-            Logger.LogInformation($"Changed Signup Message count with count {changeCount}, current count: {RofaSignupMessageRunningCount}");
+                Logger.LogInformation($"Changed Signup Message count with count {changeCount}, current count: {BofaSignupMessageRunningCount}");
+            }
         }
         internal static DiscordSocketClient? GetDiscord() => Discord;
     }

@@ -3,6 +3,7 @@ using Discord.Net;
 using Discord.WebSocket;
 using FOFA_Bot.Attendance;
 using FOFA_Bot.Data;
+using System.Runtime.CompilerServices;
 
 namespace FOFA_Bot.Bot
 {
@@ -132,7 +133,8 @@ namespace FOFA_Bot.Bot
                     MemberHandler.UpdateMemberStatus(component.User, status, 0, clan);
                     MemberHandler.UpdateMemberStatus(component.User, status, 1, clan);
                     MemberHandler.UpdateMemberStatus(component.User, status, 2, clan);
-                    MemberHandler.UpdateMemberStatus(component.User, status, 3, clan);
+                    if (clan == "ROFA")
+                        MemberHandler.UpdateMemberStatus(component.User, status, 3, clan);
                 }
                 else MemberHandler.UpdateMemberStatus(component.User, status, dayOfWeek, clan);
                 EmbedBuilder? updatedMessage = AttendanceHandler.RefreshSignupMessage(component.Message.Id, clan);
