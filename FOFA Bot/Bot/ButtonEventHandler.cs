@@ -3,7 +3,6 @@ using Discord.Net;
 using Discord.WebSocket;
 using FOFA_Bot.Attendance;
 using FOFA_Bot.Data;
-using System.Runtime.CompilerServices;
 
 namespace FOFA_Bot.Bot
 {
@@ -28,98 +27,46 @@ namespace FOFA_Bot.Bot
         private static List<string> signupActionNames = [];
         public static async Task Handle(SocketMessageComponent component)
         {
-            switch (component.Data.CustomId)
+            string[] parts = component.Data.CustomId.Split('_');
+
+            if (parts.Length == 2 && (parts[0] == "presentButton" || parts[0] == "absentButton"))
             {
-                case "presentButton_Thursday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, true, 0),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "absentButton_Thursday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, false, 0),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "presentButton_Friday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, true, 1),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "absentButton_Friday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, false, 1),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "presentButton_Saturday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, true, 2),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "absentButton_Saturday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, false, 2),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "presentButton_Sunday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, true, 3),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "absentButton_Sunday":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, false, 3),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "presentButton_Week":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, true, 10),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
-                case "absentButton_Week":
-                    await Task.WhenAny(
-                        HandleAttendanceButton(component, false, 10),
-                        HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
-                        );
-                    break;
+                bool isPresent = parts[0] == "presentButton";
+                int? dayIndex = parts[1] switch
+                {
+                    "Thursday" => 0,
+                    "Friday" => 1,
+                    "Saturday" => 2,
+                    "Sunday" => 3,
+                    "Week" => 10,
+                };
+                await Task.WhenAny(
+                    HandleAttendanceButton(component, isPresent, dayIndex.Value),
+                    HandleTimeoutDelay(TimeSpan.FromSeconds(5), component.User.GlobalName)
+                );
             }
         }
         private static async Task HandleAttendanceButton(SocketMessageComponent component, bool status, int dayOfWeek)
         {
             signupActionNames.Add(component.User.GlobalName);
-            DateTime closedCheckTime = new
-            (
-                DateTime.Today.Year,
-                DateTime.Today.Month,
-                DateTime.Today.Day,
-                18,
-                30,
-                0
-            );
-            DayOfWeek signupDayOfWeek = DayOfWeek.Thursday + dayOfWeek;
+            DateTime closedCheckTime = DateTime.Today.AddHours(18).AddMinutes(30);
+            DayOfWeek buttonDayOfWeek = DayOfWeek.Thursday + dayOfWeek;
+            if (AttendanceHandler.CheckIfActiveMessage(component.Message.Id))
             if (dayOfWeek == 3 || dayOfWeek == 10)
             {
-                signupDayOfWeek = DayOfWeek.Sunday;
-                if (signupDayOfWeek == closedCheckTime.DayOfWeek && DateTime.Now.TimeOfDay > closedCheckTime.AddHours(-1).TimeOfDay)
+                buttonDayOfWeek = DayOfWeek.Sunday;
+                if (buttonDayOfWeek == closedCheckTime.DayOfWeek && DateTime.Now.TimeOfDay > closedCheckTime.AddHours(-1).TimeOfDay)
                 {
                     await RespondWithOldSignupError(component);
                     return;
                 }
             }
-            else if (signupDayOfWeek < DateTime.Now.DayOfWeek && DateTime.Now > closedCheckTime)
+            else if (buttonDayOfWeek <= DateTime.Now.DayOfWeek && DateTime.Now > closedCheckTime)
             {
                 await RespondWithOldSignupError(component);
                 return;
             }
-            string signupDayText = signupDayOfWeek.ToString();
+            string signupDayText = buttonDayOfWeek.ToString();
             if (dayOfWeek == 10) signupDayText = "the whole week";
             Logger.LogInformation($"[button] {component.User.Username} clicked {status} on the signup for {signupDayText}");
             List<ulong?>? currentMessageIds = AttendanceHandler.GetCurrentMessagesIds();
@@ -130,11 +77,10 @@ namespace FOFA_Bot.Bot
             {
                 if (dayOfWeek == 10)
                 {
-                    MemberHandler.UpdateMemberStatus(component.User, status, 0, clan);
-                    MemberHandler.UpdateMemberStatus(component.User, status, 1, clan);
-                    MemberHandler.UpdateMemberStatus(component.User, status, 2, clan);
-                    if (clan == "ROFA")
-                        MemberHandler.UpdateMemberStatus(component.User, status, 3, clan);
+                    int daysCount = clan == "ROFA" ? 4 : 3;
+
+                    for (int day = 0; day < daysCount; day++)
+                        MemberHandler.UpdateMemberStatus(component.User, status, day, clan);
                 }
                 else MemberHandler.UpdateMemberStatus(component.User, status, dayOfWeek, clan);
                 EmbedBuilder? updatedMessage = AttendanceHandler.RefreshSignupMessage(component.Message.Id, clan);
@@ -153,10 +99,7 @@ namespace FOFA_Bot.Bot
                 catch (HttpException e)
                 {
                     if (e.DiscordCode == DiscordErrorCode.InteractionHasAlreadyBeenAcknowledged)
-                    {
-                        Logger.LogWarning($"    Run into error when updating attendance message:\nInteractionHasAlreadyBeenAcknowledged");
                         return;
-                    }
                     Logger.LogError($"    Run into error when updating attendance message:\n{e}");
                 }
                 if (status)

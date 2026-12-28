@@ -33,15 +33,10 @@ namespace FOFA_Bot.Attendance
         private static EmbedBuilder CreateBaseMessage(Message attendanceMessage)
         {
             Logger.LogInformation($"    Creating base message");
-            DateTime nextThursday = new
-            (
-                DateTime.Today.Year,
-                DateTime.Today.Month,
-                DateTime.Today.Day + ((int)DayOfWeek.Thursday - (int)DateTime.Today.DayOfWeek + 7) % 7,
-                19,
-                0,
-                0
-            );
+
+            int daysUntilThursday = ((int)DayOfWeek.Thursday - (int)DateTime.Today.DayOfWeek + 7) % 7;
+            DateTime nextThursday = DateTime.Today.AddDays(daysUntilThursday).AddHours(19);
+
             attendanceMessage.ThursdayDate = nextThursday;
             string descriptionString = "";
             for (int i = 0; i < 3; i++)
@@ -73,12 +68,14 @@ namespace FOFA_Bot.Attendance
             List<Member>? members = MemberHandler.GetMembers(clan);
             List<Member> handledMembers = [];
             Logger.LogInformation($"    {members.Count} members found");
-            string days = "Thu | Fri | Sat | ";
-            if (clan == "ROFA") days += ("Sun | Member");
-            else if (clan == "BOFA") days += ("Member");
+            string days = clan switch
+            {
+                "ROFA" => "Thu | Fri | Sat | Sun | Member",
+                _ => "Thu | Fri | Sat | Member"
+            };
             for (int squadCount = 1; squadCount <= 9; squadCount++)
             {
-                string? squadMembers = "";
+                string? squadMembers = $"{days}\n";
                 foreach (Member member in members) if (!handledMembers.Contains(member) && squadCount == member.squad)
                     {
                         string? newMember = null;
@@ -91,17 +88,16 @@ namespace FOFA_Bot.Attendance
                         squadMembers += newMember;
                         handledMembers.Add(member);
                     }
-                if (squadCount < 7 && squadMembers != "")
+                if (squadMembers.Split("\n").Count() > 2)
                 {
-                    embedMessage.AddField($"{squadEmotes[squadCount - 1]} Squad {squadCount}\n{days}", squadMembers, false);
-                }
-                else if (squadCount == 7 && squadMembers != "")
-                {
-                    embedMessage.AddField($"{squadEmotes[squadCount - 1]} Reserve\n{days}", squadMembers, false);
-                }
-                else if (squadCount == 8 && squadMembers != "")
-                {
-                    embedMessage.AddField($"{squadEmotes[squadCount - 1]} Unassigned\n{days}", squadMembers, false);
+                    string squadTitle = squadCount switch
+                    {
+                        < 8 => $"Squad {squadCount}",
+                        9 => "Reserve",
+                        10 => "Unassigned",
+                        _ => $"Squad {squadCount}"
+                    };
+                    embedMessage.AddField($"{squadEmotes[squadCount - 1]} {squadTitle}", squadMembers, false);
                 }
             }
             if (members.Count > handledMembers.Count)
@@ -115,14 +111,14 @@ namespace FOFA_Bot.Attendance
             Logger.LogInformation($"    Creating footer");
             string footerString = ($"____________________________________________________________________________________________________");
             List<Member>? members = MemberHandler.GetMembers(clan);
+            if (members == null) return embedMessage;
             for (int i = 0; i < 3; i++)
             {
-                if (members == null) return embedMessage;
-                int present = members.Where(m => m.status[i] == true).Count();
-                int absent = members.Where(m => m.status[i] == false).Count();
-                int usigned = members.Where(m => m.status[i] == null).Count();
+                int present = members.Count(m => m.status[i] == true);
+                int absent = members.Count(m => m.status[i] == false);
+                int unsigned = members.Count(m => m.status[i] is null);
                 DayOfWeek weekday = DayOfWeek.Thursday + i;
-                footerString += $"\n{weekday}: {present} Present, {absent} Absent, {usigned} Unsigned";
+                footerString += $"\n{weekday}: {present} Present, {absent} Absent, {unsigned} Unsigned";
             }
             if (clan == "ROFA") footerString += $"\n{DayOfWeek.Sunday}: {members.Where(m => m.status[3] == true).Count()} Present, {members.Where(m => m.status[3] == false).Count()} Absent, {members.Where(m => m.status[3] == null).Count()} Unsigned";
             embedMessage.WithFooter(footerString);
@@ -148,8 +144,10 @@ namespace FOFA_Bot.Attendance
             squadEmotes.Add(new Emoji("🟪")); //4
             squadEmotes.Add(new Emoji("🟧")); //5
             squadEmotes.Add(new Emoji("🐈‍")); //6
-            squadEmotes.Add(new Emoji("⬜")); //7 - Reseve
-            squadEmotes.Add(new Emoji("🔳")); //8 - Unassigned
+            squadEmotes.Add(new Emoji("")); //7
+            squadEmotes.Add(new Emoji("")); //8
+            squadEmotes.Add(new Emoji("⬜")); //9 - Reseve
+            squadEmotes.Add(new Emoji("🔳")); //10 - Unassigned
             return squadEmotes;
         }
         private static string? AddMemberAndStatus(string displayName, bool?[] status, bool squadleader)

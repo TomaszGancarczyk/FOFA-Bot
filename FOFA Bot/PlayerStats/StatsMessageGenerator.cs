@@ -11,33 +11,15 @@ namespace FOFA_Bot.PlayerStats
             Stats = stats;
             string faction = "";
             EmbedBuilder embed = new();
-            switch (stats.alliance)
+            var (color, factionName) = stats.alliance switch
             {
-                case "freedom":
-                    embed.WithColor(Color.Green);
-                    faction = "Rise";
-                    break;
-                case "duty":
-                    embed.WithColor(Color.Red);
-                    faction = "Frontier";
-                    break;
-                case "covenant":
-                    embed.WithColor(Color.Purple);
-                    faction = "Covenant";
-                    break;
-                case "merc":
-                    embed.WithColor(Color.Blue);
-                    faction = "Mercenary";
-                    break;
-                case "stalkers":
-                    embed.WithColor(Color.Gold);
-                    faction = "Stalker";
-                    break;
-                case "bandits":
-                    embed.WithColor(Color.LightGrey);
-                    faction = "Bandit";
-                    break;
-            }
+                "freedom" => (Color.Green, "Rise"),
+                "duty" => (Color.Red, "Frontier"),
+                "covenant" => (Color.Purple, "Covenant"),
+                "merc" => (Color.Blue, "Mercenary"),
+                "stalkers" => (Color.Gold, "Stalker"),
+                "bandits" => (Color.LightGrey, "Bandit"),
+            };
             string clanString = "";
             string clansJoinedString = "";
             long playtime = ((long)stats.stats.First(stat => stat.id == "pla-tim").value);

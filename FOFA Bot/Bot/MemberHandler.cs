@@ -16,7 +16,7 @@ namespace FOFA_Bot.Bot
             List<SocketGuildUser> discordMembers = CreateDiscordMembers(clan);
             foreach (SocketGuildUser discordMember in discordMembers)
             {
-                Member? member = CreateMember(discordMember, true, clan);
+                Member member = CreateMember(discordMember, true, clan);
                 if (member == null || member.discordUser == null) continue;
                 tempMembers.Add(member);
                 Logger.LogInformation($"    Added {member.discordUser.Username} to member list to squad {member.squad}");
@@ -49,7 +49,7 @@ namespace FOFA_Bot.Bot
             else
             {
                 Logger.LogInformation($"    Cannot find {user.Username}, adding new member to list");
-                Member? member = CreateMember(user, false, clan);
+                Member member = CreateMember(user, false, clan);
                 if (member != null && clan == "ROFA")
                 {
                     member.status[dayOfWeek] = status;
@@ -97,7 +97,7 @@ namespace FOFA_Bot.Bot
                 }
         }
 
-        private static Member? CreateMember(SocketUser user, bool skipUnassigned, string clan)
+        private static Member CreateMember(SocketUser user, bool skipUnassigned, string clan)
         {
             SocketGuild guild = BotData.GetGuild();
             SocketGuildUser? guildUser = guild.Users.FirstOrDefault(u => u.Id == user.Id);
@@ -106,69 +106,51 @@ namespace FOFA_Bot.Bot
                 Logger.LogWarning($"    Cannot find and create new user for {user.Username}, returning...");
                 return null;
             }
-            string? inGameName = null;
-            int priority = 0;
-            bool squadleader = false;
-            if (PlannerDatas.Any(name => name.discordName == guildUser.Username))
-            {
-                PlannerData data = PlannerDatas.First(name => name.discordName == guildUser.Username);
-                inGameName = data.inGameName;
-                priority = data.priority;
-                squadleader = data.squadleader;
-                Logger.LogInformation($"      Got {inGameName} name for {guildUser.Username}, priority {priority}, squadleader {squadleader}");
-            }
             int? squad = GetMemberSquad(guildUser, skipUnassigned, clan);
             if (squad == null || squad == 0) return null;
-            Member member = new()
+            PlannerData? data = PlannerDatas.FirstOrDefault(name => name.discordName == guildUser.Username);
+            if (data != null)
+                Logger.LogInformation($"      Got {data.inGameName} name for {guildUser.Username}, priority {data.priority}, squadleader {data.squadleader}");
+            return new Member
             {
                 discordUser = guildUser,
                 squad = squad,
-                inGameName = inGameName,
+                inGameName = data?.inGameName,
                 status = [null, null, null, null],
-                priority = priority,
-                squadleader = squadleader
+                priority = data?.priority ?? 0,
+                squadleader = data?.squadleader ?? false
             };
-            return member;
         }
         private static int? GetMemberSquad(SocketGuildUser user, bool skipUnassigned, string clan)
         {
-            if (clan == "ROFA")
+            (string squadPrefix, string reserveRoleName)? clanRoles = clan switch
             {
-                for (int i = 1; i <= 5; i++)
-                {
-                    if (user.Roles.Any(id => id.Id == GetRoleByName($"Rofa-Sq{i}").Id))
-                        return i;
-                }
-                if (user.Roles.Any(id => id.Id == GetRoleByName("Rofa-Reserve").Id))
-                    return 7; //reserve
-                else if (!skipUnassigned) return 8; //unassigned
-                return 0; //skip
-            }
-            else if (clan == "BOFA")
+                "ROFA" => ("Rofa-Sq", "Rofa-Reserve"),
+                "BOFA" => ("BOFA Squad ", "BOFA Reserve")
+            };
+
+            if (clanRoles is null) return null;
+
+            var userRoleIds = user.Roles.Select(r => r.Id).ToHashSet();
+
+            for (int i = 1; i <= 8; i++)
             {
-                for (int i = 1; i <= 5; i++)
-                {
-                    if (user.Roles.Any(id => id.Id == GetRoleByName($"BOFA Squad {i}").Id))
-                        return i;
-                }
-                if (user.Roles.Any(id => id.Id == GetRoleByName("BOFA Reserve").Id))
-                    return 7; //reserve
-                else if (!skipUnassigned) return 8; //unassigned
-                return 0; //skip
+                SocketRole? squadRole = GetRoleByName($"{clanRoles.Value.squadPrefix}{i}");
+                if (squadRole != null && userRoleIds.Contains(squadRole.Id))
+                    return i;
             }
-            return null;
+
+            if (userRoleIds.Contains(GetRoleByName(clanRoles.Value.reserveRoleName).Id))
+                return 9; // reserve
+
+            return skipUnassigned ? 0 : 10; // 0 = skip, 10 = unassigned
         }
         private static SocketRole? GetRoleByName(string roleName)
         {
-            SocketGuild guild = BotData.GetGuild();
-            SocketRole? role = guild.Roles.FirstOrDefault(role => role.Name == roleName);
-            if (role != null)
-                return role;
-            else
-            {
-                Logger.LogError($"    Cannot get role with name {roleName}");
-                return null;
-            }
+            SocketRole? role = BotData.GetGuild().Roles.FirstOrDefault(role => role.Name == roleName);
+            if (role == null)
+                Logger.LogWarning($"    Cannot get role with name {roleName}");
+            return role;
         }
 
         internal static void UpdateBackupMembers(Dictionary<ulong, bool?[]> backupMembers, string clan)

@@ -198,6 +198,11 @@ namespace FOFA_Bot.Attendance
                 Title = message
             };
             return embed.Build();
+
+        }
+        internal static bool CheckIfActiveMessage(ulong messageId)
+        {
+            return CurrentMessages.Any(message => message.DiscordMessage.Id == messageId);
         }
     }
 }

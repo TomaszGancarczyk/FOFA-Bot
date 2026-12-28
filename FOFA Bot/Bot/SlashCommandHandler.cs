@@ -12,54 +12,44 @@ namespace FOFA_Bot.Bot
         public static async Task Handle(SocketSlashCommand command)
         {
             Embed? embed;
+            Logger.LogInformation($"[command] User {command.User.Username} used {command.Data.Name}");
             switch (command.Data.Name)
             {
                 case "create-signup-rofa":
-                    Logger.LogInformation($"[command] User {command.User.Username} used create-signup");
-                    await command.DeferAsync(ephemeral: true);
-                    if (!await CheckPermission(command, "ROFA")) break;
-                    embed = await CreateSignupFromSlashCommand("ROFA");
-                    if (embed != null)
-                        await command.FollowupAsync(embed: embed, ephemeral: true);
+                    await HandleGroupCommandAsync(command, "ROFA", () => CreateSignupFromSlashCommand("ROFA"));
                     break;
+
                 case "create-signup-bofa":
-                    Logger.LogInformation($"[command] User {command.User.Username} used create-signup");
-                    await command.DeferAsync(ephemeral: true);
-                    if (!await CheckPermission(command, "BOFA")) break;
-                    embed = await CreateSignupFromSlashCommand("BOFA");
-                    if (embed != null)
-                        await command.FollowupAsync(embed: embed, ephemeral: true);
+                    await HandleGroupCommandAsync(command, "BOFA", () => CreateSignupFromSlashCommand("BOFA"));
                     break;
 
                 case "settings-automatic-rofa":
-                    Logger.LogInformation($"[command] User {command.User.Username} used settings-automatic-rofa");
-                    await command.DeferAsync(ephemeral: true);
-                    if (!await CheckPermission(command, "ROFA")) break;
-                    embed = AttendanceHandler.ChangeAutomnaticSettings(command.Data.Options, "ROFA");
-                    if (embed != null)
-                        await command.FollowupAsync(embed: embed, ephemeral: true);
+                    await HandleGroupCommandAsync(command, "ROFA", () => Task.FromResult(AttendanceHandler.ChangeAutomnaticSettings(command.Data.Options, "ROFA")));
                     break;
 
                 case "settings-automatic-bofa":
-                    Logger.LogInformation($"[command] User {command.User.Username} used settings-automatic-bofa");
-                    await command.DeferAsync(ephemeral: true);
-                    if (!await CheckPermission(command, "BOFA")) break;
-                    embed = AttendanceHandler.ChangeAutomnaticSettings(command.Data.Options, "BOFA");
-                    if (embed != null)
-                        await command.FollowupAsync(embed: embed, ephemeral: true);
+                    await HandleGroupCommandAsync(command, "BOFA", () => Task.FromResult(AttendanceHandler.ChangeAutomnaticSettings(command.Data.Options, "BOFA")));
                     break;
 
                 case "stats":
-                    Logger.LogInformation($"[command] User {command.User.Username} used stats");
-                    await command.DeferAsync();
                     if (command.ChannelId != StatsChannelId)
                     {
-                        Logger.LogInformation($"    Wrong channel, responding with error message");
+                        Logger.LogInformation("Wrong channel, responding with error message");
                         await command.RespondAsync(embed: GetStatsChannelErrorMessage().Build(), ephemeral: true);
                         break;
                     }
+                    await command.DeferAsync();
                     await StatsMessage.SendStatsMessage(command);
                     break;
+            }
+            async Task HandleGroupCommandAsync(SocketSlashCommand command, string clan, Func<Task<Embed?>> action)
+            {
+                await command.DeferAsync(ephemeral: true);
+                if (!await CheckPermission(command, clan)) return;
+
+                Embed? embed = await action();
+                if (embed is not null)
+                    await command.FollowupAsync(embed: embed, ephemeral: true);
             }
         }
 
