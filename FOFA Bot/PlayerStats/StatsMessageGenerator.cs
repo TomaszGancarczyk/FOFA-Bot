@@ -9,9 +9,8 @@ namespace FOFA_Bot.PlayerStats
         internal static EmbedBuilder CreateStatsMessage(PlayerStats stats)
         {
             Stats = stats;
-            string faction = "";
             EmbedBuilder embed = new();
-            var (color, factionName) = stats.alliance switch
+            (Color color, string faction) = stats.alliance switch
             {
                 "freedom" => (Color.Green, "Rise"),
                 "duty" => (Color.Red, "Frontier"),
@@ -130,7 +129,8 @@ namespace FOFA_Bot.PlayerStats
             embed
                 .WithTitle($"{faction} **member** {stats.username}")
                 .WithDescription($"{clanString}" + $"{clansJoinedString}")
-                .WithFields(GameTimeField, Breakfield, PveField, SessionsField, Breakfield, OtherField, OpsField);
+                .WithFields(GameTimeField, Breakfield, PveField, SessionsField, Breakfield, OtherField, OpsField)
+                .WithColor(color);
 
             return embed;
         }
